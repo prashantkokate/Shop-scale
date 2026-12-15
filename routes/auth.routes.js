@@ -20,7 +20,7 @@ router.post('/register', async (req, res) => {
 
     if (existingUser) {
       return res.status(409).json({
-        message: 'A user with that email already exists'
+        message: 'A user with that email already exist'
       });
     }
 
