@@ -57,7 +57,7 @@ jobs:
       # 6. Deploy using Docker Compose
       - name: Deploy ShopScale
         run: |
-          docker compose up -d --no-build --remove-orphans
+          docker compose up
 
       # 7. Verify running containers
       - name: Verify deployment
