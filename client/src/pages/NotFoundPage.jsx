@@ -16,7 +16,7 @@ function NotFoundPage() {
           </Link>
 
           <Link className="secondary-link" to="/products">
-            Browse Products
+            Browse Product
           </Link>
         </div>
       </section>
