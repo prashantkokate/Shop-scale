@@ -1,4 +1,75 @@
 
+# name: ShopScale CD
+
+# on:
+#   workflow_run:
+#     workflows:
+#       - ShopScale CI
+#     types:
+#       - completed
+#     branches:
+#       - main
+
+# permissions:
+#   contents: read
+
+# jobs:
+#   deploy:
+#     name: Deploy ShopScale on EC2
+
+#     if: >
+#       github.event.workflow_run.conclusion == 'success' &&
+#       github.event.workflow_run.head_branch == 'main' &&
+#       github.event.workflow_run.event == 'push'
+
+#     runs-on: self-hosted
+
+#     steps:
+#       # 1. Checkout the exact commit that passed CI
+#       - name: Checkout source code
+#         uses: actions/checkout@v6
+#         with:
+#           ref: ${{ github.event.workflow_run.head_sha }}
+
+#       # 2. Verify Docker
+#       - name: Verify Docker
+#         run: docker --version
+
+#       # 3. Verify Docker Compose
+#       - name: Verify Docker Compose
+#         run: docker compose --version
+
+#       # 4. Login to Docker Hub
+#       - name: Login to Docker Hub
+#         uses: docker/login-action@v3
+#         with:
+#           username: ${{ secrets.DOCKERHUB_USERNAME }}
+#           password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+#       # 5. Pull application images
+#       - name: Pull Docker images
+#         env:
+#           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+#         run: |
+#           docker pull "$DOCKERHUB_USERNAME/shopscale-frontend:latest"
+#           docker pull "$DOCKERHUB_USERNAME/shopscale-backend:latest"
+
+#       # 6. Deploy using Docker Compose
+#       - name: Deploy ShopScale
+#         run: |
+#           docker compose up
+
+#       # 7. Verify running containers
+#       - name: Verify deployment
+#         run: |
+#           docker compose ps
+
+#       # 8. Logout from Docker Hub
+#       - name: Logout from Docker Hub
+#         if: always()
+#         run: docker logout
+
+
 name: ShopScale CD
 
 on:
@@ -25,46 +96,55 @@ jobs:
     runs-on: self-hosted
 
     steps:
-      # 1. Checkout the exact commit that passed CI
       - name: Checkout source code
         uses: actions/checkout@v6
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
-      # 2. Verify Docker
       - name: Verify Docker
         run: docker --version
 
-      # 3. Verify Docker Compose
       - name: Verify Docker Compose
-        run: docker compose --version
+        run: docker compose version
 
-      # 4. Login to Docker Hub
       - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # 5. Pull application images
-      - name: Pull Docker images
-        env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-        run: |
-          docker pull "$DOCKERHUB_USERNAME/shopscale-frontend:latest"
-          docker pull "$DOCKERHUB_USERNAME/shopscale-backend:latest"
-
-      # 6. Deploy using Docker Compose
       - name: Deploy ShopScale
         run: |
-          docker compose up
+          ENV_FILE="/home/ubuntu/shop-scale/.env"
+          COMPOSE_FILE="$GITHUB_WORKSPACE/docker-compose.yml"
 
-      # 7. Verify running containers
+          test -r "$ENV_FILE" || {
+            echo "Production .env file missing or unreadable"
+            exit 1
+          }
+
+          docker compose \
+            --env-file "$ENV_FILE" \
+            -f "$COMPOSE_FILE" \
+            config --quiet
+
+          docker compose \
+            --env-file "$ENV_FILE" \
+            -f "$COMPOSE_FILE" \
+            pull
+
+          docker compose \
+            --env-file "$ENV_FILE" \
+            -f "$COMPOSE_FILE" \
+            up -d --no-build --remove-orphans
+
       - name: Verify deployment
         run: |
-          docker compose ps
+          docker compose \
+            --env-file /home/ubuntu/shop-scale/.env \
+            -f "$GITHUB_WORKSPACE/docker-compose.yml" \
+            ps
 
-      # 8. Logout from Docker Hub
       - name: Logout from Docker Hub
         if: always()
         run: docker logout
