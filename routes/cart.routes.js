@@ -44,7 +44,7 @@ router.post(
 
     if (quantity <= 0) {
       return res.status(400).json({
-        message: 'Quantity must be greater than zero'
+        message: 'Quantity must be greater than 0'
       });
     }
 
