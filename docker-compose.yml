@@ -46,6 +46,8 @@ services:
     restart: unless-stopped
     ports:
       - "80:80"
+    volumes:
+      - /home/ubuntu/shopscale-acme:/var/www/certbot:ro
     depends_on:
       - backend
 
