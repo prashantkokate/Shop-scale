@@ -10,9 +10,42 @@ permissions:
   contents: read
 
 jobs:
+# detect changes in file
+  changes:
+    name: Detect Changed Files
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+      backend: ${{ steps.filter.outputs.backend }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Detect changes
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            frontend:
+              - 'client/**'
+
+            backend:
+              - 'app.js'
+              - 'server.js'
+              - 'db/**'
+              - 'middleware/**'
+              - 'models/**'
+              - 'routes/**'
+              - 'test/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'Dockerfile'
   # Frontend CI
   frontend-ci:
     name: frontend-ci
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     steps:
     - name: checkout code
@@ -58,6 +91,8 @@ jobs:
   # BACKEND CI
   backend-ci:
     name: Backend CI
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
 
     steps:
