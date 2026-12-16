@@ -16,6 +16,7 @@ services:
       POSTGRES_DB: shopscale
       POSTGRES_USER: shopscale_user
       POSTGRES_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
