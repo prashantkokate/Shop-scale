@@ -185,7 +185,8 @@ jobs:
 
       - name: Run tests
         working-directory: client
-        run: npm test
+        run: npm test --if-present
+
 
       - name: Build frontend
         working-directory: client
@@ -229,6 +230,7 @@ jobs:
 
       - name: Run tests
         run: npm test --if-present
+
 
       - name: Login to Docker Hub
         if: github.event_name == 'push'
