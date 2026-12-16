@@ -62,7 +62,7 @@ function LoginPage() {
       <section className="auth-card auth-card-centered" aria-labelledby="login-heading">
         <div className="auth-card-header">
           <p className="eyebrow">Account Access</p>
-          <h1 id="login-heading">Login</h1>
+          <h1 id="login-heading">Login Here</h1>
           <p>
             Sign in to access cart feature, checkout, protected resources, and order history.
           </p>
