@@ -114,6 +114,9 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Deploy ShopScale
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
         run: |
           ENV_FILE="/home/ubuntu/shop-scale/.env"
           COMPOSE_FILE="$GITHUB_WORKSPACE/docker-compose.yml"
