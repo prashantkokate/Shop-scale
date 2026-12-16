@@ -78,6 +78,18 @@ jobs:
       with:
         username: ${{ secrets.DOCKERHUB_USERNAME }}
         password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+    - name: Debug Nginx configuration
+      working-directory: client
+      run: |
+        echo "Commit being built:"
+        git rev-parse HEAD
+
+        echo "Nginx configuration received by runner:"
+        cat nginx.conf
+
+        echo "Configuration checksum:"
+        sha256sum nginx.conf
       
     - name: Build and push frontend image
       uses: docker/build-push-action@v6
