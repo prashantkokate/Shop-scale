@@ -70,36 +70,111 @@
 #         run: docker logout
 
 
+# name: ShopScale CD
+
+# on:
+#   workflow_run:
+#     workflows:
+#       - ShopScale CI
+#     types:
+#       - completed
+#     branches:
+#       - main
+
+# permissions:
+#   contents: read
+
+# jobs:
+#   deploy:
+#     name: Deploy ShopScale on EC2
+
+#     if: >
+#       github.event.workflow_run.conclusion == 'success' &&
+#       github.event.workflow_run.head_branch == 'main' &&
+#       github.event.workflow_run.event == 'push'
+
+#     runs-on: self-hosted
+
+#     steps:
+#       - name: Checkout source code
+#         uses: actions/checkout@v6
+#         with:
+#           ref: ${{ github.event.workflow_run.head_sha }}
+
+#       - name: Verify Docker
+#         run: docker --version
+
+#       - name: Verify Docker Compose
+#         run: docker compose version
+
+#       - name: Login to Docker Hub
+#         uses: docker/login-action@v3
+#         with:
+#           username: ${{ secrets.DOCKERHUB_USERNAME }}
+#           password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+#       - name: Deploy ShopScale
+#         env:
+#           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+#           IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+#         run: |
+#           ENV_FILE="/home/ubuntu/shop-scale/.env"
+#           COMPOSE_FILE="$GITHUB_WORKSPACE/docker-compose.yml"
+
+#           test -r "$ENV_FILE" || {
+#             echo "Production .env file missing or unreadable"
+#             exit 1
+#           }
+
+#           docker compose \
+#             --env-file "$ENV_FILE" \
+#             -f "$COMPOSE_FILE" \
+#             config --quiet
+
+#           docker compose \
+#             --env-file "$ENV_FILE" \
+#             -f "$COMPOSE_FILE" \
+#             pull
+
+#           docker compose \
+#             --env-file "$ENV_FILE" \
+#             -f "$COMPOSE_FILE" \
+#             up -d --no-build --remove-orphans
+
+#       - name: Verify deployment
+#         run: |
+#           docker compose \
+#             --env-file /home/ubuntu/shop-scale/.env \
+#             -f "$GITHUB_WORKSPACE/docker-compose.yml" \
+#             ps
+
+#       - name: Logout from Docker Hub
+#         if: always()
+#         run: docker logout
+
+
 name: ShopScale CD
 
 on:
-  workflow_run:
-    workflows:
-      - ShopScale CI
-    types:
-      - completed
-    branches:
-      - main
+  workflow_call:
 
 permissions:
   contents: read
 
+concurrency:
+  group: shopscale-production
+  cancel-in-progress: false
+
 jobs:
   deploy:
     name: Deploy ShopScale on EC2
-
-    if: >
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.event == 'push'
-
     runs-on: self-hosted
+
+    environment: production
 
     steps:
       - name: Checkout source code
         uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Verify Docker
         run: docker --version
@@ -107,38 +182,49 @@ jobs:
       - name: Verify Docker Compose
         run: docker compose version
 
+      - name: Verify production environment
+        run: |
+          ENV_FILE="/home/ubuntu/shop-scale/.env"
+
+          if [ ! -r "$ENV_FILE" ]; then
+            echo "Production environment file missing or unreadable"
+            exit 1
+          fi
+
       - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      - name: Validate Docker Compose
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker compose \
+            --env-file /home/ubuntu/shop-scale/.env \
+            -f "$GITHUB_WORKSPACE/docker-compose.yml" \
+            config --quiet
+
+      - name: Pull Docker images
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker compose \
+            --env-file /home/ubuntu/shop-scale/.env \
+            -f "$GITHUB_WORKSPACE/docker-compose.yml" \
+            pull
+
       - name: Deploy ShopScale
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+          IMAGE_TAG: ${{ github.sha }}
         run: |
-          ENV_FILE="/home/ubuntu/shop-scale/.env"
-          COMPOSE_FILE="$GITHUB_WORKSPACE/docker-compose.yml"
-
-          test -r "$ENV_FILE" || {
-            echo "Production .env file missing or unreadable"
-            exit 1
-          }
-
           docker compose \
-            --env-file "$ENV_FILE" \
-            -f "$COMPOSE_FILE" \
-            config --quiet
-
-          docker compose \
-            --env-file "$ENV_FILE" \
-            -f "$COMPOSE_FILE" \
-            pull
-
-          docker compose \
-            --env-file "$ENV_FILE" \
-            -f "$COMPOSE_FILE" \
+            --env-file /home/ubuntu/shop-scale/.env \
+            -f "$GITHUB_WORKSPACE/docker-compose.yml" \
             up -d --no-build --remove-orphans
 
       - name: Verify deployment

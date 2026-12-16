@@ -1,109 +1,167 @@
+# name: ShopScale CI
+# on:
+#   push:
+#     branches:
+#       - main
+#   pull_request:
+#     branches:
+#       - main
+# permissions:
+#   contents: read
+
+# jobs:
+# # detect changes in file
+#   changes:
+#     name: Detect Changed Files
+#     runs-on: ubuntu-latest
+#     outputs:
+#       frontend: ${{ steps.filter.outputs.frontend }}
+#       backend: ${{ steps.filter.outputs.backend }}
+
+#     steps:
+#       - name: Checkout code
+#         uses: actions/checkout@v6
+
+#       - name: Detect changes
+#         uses: dorny/paths-filter@v3
+#         id: filter
+#         with:
+#           filters: |
+#             frontend:
+#               - 'client/**'
+
+#             backend:
+#               - 'app.js'
+#               - 'server.js'
+#               - 'db/**'
+#               - 'middleware/**'
+#               - 'models/**'
+#               - 'routes/**'
+#               - 'test/**'
+#               - 'package.json'
+#               - 'package-lock.json'
+#               - 'Dockerfile'
+#   # Frontend CI
+#   frontend-ci:
+#     name: frontend-ci
+#     needs: changes
+#     runs-on: ubuntu-latest
+#     steps:
+#     - name: checkout code
+#       uses: actions/checkout@v6
+
+#     - name: setup node js
+#       uses: actions/setup-node@v7
+#       with:
+#         node-version: '24'
+#         cache: 'npm'
+
+#     - name: install dependencies
+#       working-directory: client
+#       run: npm ci
+
+#     - name: Run ESLint
+#       working-directory: client
+#       run: npm run lint
+
+#     - name: Run tests
+#       working-directory: client
+#       run: npm test --if-present
+
+#     - name: Build frontend
+#       working-directory: client
+#       run: npm run build
+
+#     - name: Login to Docker Hub
+#       uses: docker/login-action@v3
+#       with:
+#         username: ${{ secrets.DOCKERHUB_USERNAME }}
+#         password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+#     - name: Debug Nginx configuration
+#       working-directory: client
+#       run: |
+#         echo "Commit being built:"
+#         git rev-parse HEAD
+
+#         echo "Nginx configuration received by runner:"
+#         cat nginx.conf
+
+#         echo "Configuration checksum:"
+#         sha256sum nginx.conf
+      
+#     - name: Build and push frontend image
+#       uses: docker/build-push-action@v6
+#       with:
+#         context: ./client
+#         file: ./client/Dockerfile
+#         push: ${{ github.event_name == 'push' }}
+#         tags: |
+#             ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-frontend:${{ github.sha }}
+#             ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-frontend:latest
+
+#   # BACKEND CI
+#   backend-ci:
+#     name: Backend CI
+#     needs: changes
+#     runs-on: ubuntu-latest
+
+#     steps:
+#       - name: Checkout code
+#         uses: actions/checkout@v6
+
+#       - name: Setup Node.js
+#         uses: actions/setup-node@v7
+#         with:
+#           node-version: 22
+#           cache: npm
+
+#       - name: Install dependencies
+#         run: npm ci
+
+
+#       # - name: Run ESLint
+#       #   run: npm run lint
+
+#       # - name: Run tests
+#       #   run: npm test --if-present
+
+#       - name: Login to Docker Hub
+#         uses: docker/login-action@v3
+#         with:
+#           username: ${{ secrets.DOCKERHUB_USERNAME }}
+#           password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+#       - name: Build and push backend image
+#         uses: docker/build-push-action@v6
+#         with:
+#           context: .
+#           file: ./Dockerfile
+#           push: ${{ github.event_name == 'push' }}
+#           tags: |
+#             ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-backend:${{ github.sha }}
+#             ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-backend:latest
+
+
 name: ShopScale CI
+
 on:
   push:
     branches:
       - main
+
   pull_request:
     branches:
       - main
+
 permissions:
   contents: read
 
 jobs:
-# detect changes in file
-  changes:
-    name: Detect Changed Files
-    runs-on: ubuntu-latest
-    outputs:
-      frontend: ${{ steps.filter.outputs.frontend }}
-      backend: ${{ steps.filter.outputs.backend }}
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-
-      - name: Detect changes
-        uses: dorny/paths-filter@v3
-        id: filter
-        with:
-          filters: |
-            frontend:
-              - 'client/**'
-
-            backend:
-              - 'app.js'
-              - 'server.js'
-              - 'db/**'
-              - 'middleware/**'
-              - 'models/**'
-              - 'routes/**'
-              - 'test/**'
-              - 'package.json'
-              - 'package-lock.json'
-              - 'Dockerfile'
-  # Frontend CI
+  # FRONTEND CI
   frontend-ci:
-    name: frontend-ci
-    needs: changes
-    runs-on: ubuntu-latest
-    steps:
-    - name: checkout code
-      uses: actions/checkout@v6
-
-    - name: setup node js
-      uses: actions/setup-node@v7
-      with:
-        node-version: '24'
-        cache: 'npm'
-
-    - name: install dependencies
-      working-directory: client
-      run: npm ci
-
-    - name: Run ESLint
-      working-directory: client
-      run: npm run lint
-
-    - name: Run tests
-      working-directory: client
-      run: npm test --if-present
-
-    - name: Build frontend
-      working-directory: client
-      run: npm run build
-
-    - name: Login to Docker Hub
-      uses: docker/login-action@v3
-      with:
-        username: ${{ secrets.DOCKERHUB_USERNAME }}
-        password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-    - name: Debug Nginx configuration
-      working-directory: client
-      run: |
-        echo "Commit being built:"
-        git rev-parse HEAD
-
-        echo "Nginx configuration received by runner:"
-        cat nginx.conf
-
-        echo "Configuration checksum:"
-        sha256sum nginx.conf
-      
-    - name: Build and push frontend image
-      uses: docker/build-push-action@v6
-      with:
-        context: ./client
-        file: ./client/Dockerfile
-        push: ${{ github.event_name == 'push' }}
-        tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-frontend:${{ github.sha }}
-            ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-frontend:latest
-
-  # BACKEND CI
-  backend-ci:
-    name: Backend CI
-    needs: changes
+    name: Frontend CI
     runs-on: ubuntu-latest
 
     steps:
@@ -113,20 +171,70 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: '24'
           cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: Run ESLint
+        working-directory: client
+        run: npm run lint
+
+      - name: Run tests
+        working-directory: client
+        run: npm test
+
+      - name: Build frontend
+        working-directory: client
+        run: npm run build
+
+      - name: Login to Docker Hub
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./client
+          file: ./client/Dockerfile
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-frontend:${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-frontend:latest
+
+  # BACKEND CI
+  backend-ci:
+    name: Backend CI
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
+      - name: Run ESLint
+        run: npm run lint
 
-      # - name: Run ESLint
-      #   run: npm run lint
-
-      # - name: Run tests
-      #   run: npm test --if-present
+      - name: Run tests
+        run: npm test
 
       - name: Login to Docker Hub
+        if: github.event_name == 'push'
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -141,6 +249,18 @@ jobs:
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-backend:${{ github.sha }}
             ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-backend:latest
+
+  # DEPLOY
+  deploy:
+    name: Trigger CD
+    needs:
+      - frontend-ci
+      - backend-ci
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    uses: ./.github/workflows/cd.yml
+    secrets: inherit
 
 
 
