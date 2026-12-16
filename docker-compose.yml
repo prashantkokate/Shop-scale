@@ -16,7 +16,6 @@ services:
       POSTGRES_DB: shopscale
       POSTGRES_USER: shopscale_user
       POSTGRES_PASSWORD: ${DB_PASSWORD}
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
@@ -42,6 +41,7 @@ services:
       PORT: 4001
       NODE_ENV: production
       DATABASE_URL: postgresql://shopscale_user:${DB_PASSWORD}@database:5432/shopscale
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
     depends_on:
       database:
         condition: service_healthy
