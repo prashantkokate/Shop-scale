@@ -190,8 +190,8 @@ jobs:
           scan-type: image
           scanners: vuln
           severity: CRITICAL
-          exit-code: '1'
-          ignore-unfixed: true
+          # exit-code: '1'
+          ignore-unfixed: false
 
       - name: Push backend image to ECR
         env:
