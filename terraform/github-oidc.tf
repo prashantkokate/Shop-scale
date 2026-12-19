@@ -73,7 +73,8 @@ resource "aws_iam_role_policy" "shopscale_github_deploy_policy" {
           "ecr:CompleteLayerUpload",
           "ecr:InitiateLayerUpload",
           "ecr:PutImage",
-          "ecr:UploadLayerPart"
+          "ecr:UploadLayerPart",
+          "ecr:BatchGetImage"
         ]
         Resource = [
           aws_ecr_repository.shopscale_backend.arn,
