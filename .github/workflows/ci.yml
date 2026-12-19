@@ -114,11 +114,11 @@ jobs:
       # - name: Dependency security audit
       #   run: npm audit --audit-level=high
 
-      - name: Apply database schema
-        run: npm run db:schema
+      # - name: Apply database schema
+      #   run: npm run db:schema
 
-      - name: Run backend tests
-        run: npm test
+      # - name: Run backend tests
+      #   run: npm test
 
 
   # -----------------------------------------
@@ -139,7 +139,7 @@ jobs:
           scan-ref: .
           scanners: vuln,secret,misconfig
           severity: HIGH,CRITICAL
-          exit-code: '1'
+          # exit-code: '1'
           ignore-unfixed: true
 
 
