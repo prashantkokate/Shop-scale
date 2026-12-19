@@ -184,7 +184,7 @@ jobs:
             .
 
       - name: Scan backend image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: shopscale-backend:${{ github.sha }}-${{ github.ref_name }}
           scan-type: image
@@ -246,7 +246,7 @@ jobs:
             ./client
 
       - name: Scan frontend image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: shopscale-frontend:${{ github.sha }}-${{ github.ref_name }}
           scan-type: image
