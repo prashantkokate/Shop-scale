@@ -37,7 +37,7 @@ resource "aws_iam_role" "shopscale_github_actions_role" {
         }
 
         StringLike = {
-          "token.actions.githubusercontent.com:sub" = "repo:prashantkokate/Shop-scale:*"
+          "token.actions.githubusercontent.com:sub" = "repo:prashantkokate@106525985/Shop-scale@1497359046:ref:refs/heads/*"
         }
       }
     }]
