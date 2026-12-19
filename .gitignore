@@ -75,3 +75,9 @@ temp/
 
 # Render / deployment local files
 .render/
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfvars
+.terraform.lock.hcl

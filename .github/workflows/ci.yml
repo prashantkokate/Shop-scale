@@ -1,177 +1,47 @@
-# name: ShopScale CI
-# on:
-#   push:
-#     branches:
-#       - main
-#   pull_request:
-#     branches:
-#       - main
-# permissions:
-#   contents: read
-
-# jobs:
-# # detect changes in file
-#   changes:
-#     name: Detect Changed Files
-#     runs-on: ubuntu-latest
-#     outputs:
-#       frontend: ${{ steps.filter.outputs.frontend }}
-#       backend: ${{ steps.filter.outputs.backend }}
-
-#     steps:
-#       - name: Checkout code
-#         uses: actions/checkout@v6
-
-#       - name: Detect changes
-#         uses: dorny/paths-filter@v3
-#         id: filter
-#         with:
-#           filters: |
-#             frontend:
-#               - 'client/**'
-
-#             backend:
-#               - 'app.js'
-#               - 'server.js'
-#               - 'db/**'
-#               - 'middleware/**'
-#               - 'models/**'
-#               - 'routes/**'
-#               - 'test/**'
-#               - 'package.json'
-#               - 'package-lock.json'
-#               - 'Dockerfile'
-#   # Frontend CI
-#   frontend-ci:
-#     name: frontend-ci
-#     needs: changes
-#     runs-on: ubuntu-latest
-#     steps:
-#     - name: checkout code
-#       uses: actions/checkout@v6
-
-#     - name: setup node js
-#       uses: actions/setup-node@v7
-#       with:
-#         node-version: '24'
-#         cache: 'npm'
-
-#     - name: install dependencies
-#       working-directory: client
-#       run: npm ci
-
-#     - name: Run ESLint
-#       working-directory: client
-#       run: npm run lint
-
-#     - name: Run tests
-#       working-directory: client
-#       run: npm test --if-present
-
-#     - name: Build frontend
-#       working-directory: client
-#       run: npm run build
-
-#     - name: Login to Docker Hub
-#       uses: docker/login-action@v3
-#       with:
-#         username: ${{ secrets.DOCKERHUB_USERNAME }}
-#         password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-#     - name: Debug Nginx configuration
-#       working-directory: client
-#       run: |
-#         echo "Commit being built:"
-#         git rev-parse HEAD
-
-#         echo "Nginx configuration received by runner:"
-#         cat nginx.conf
-
-#         echo "Configuration checksum:"
-#         sha256sum nginx.conf
-      
-#     - name: Build and push frontend image
-#       uses: docker/build-push-action@v6
-#       with:
-#         context: ./client
-#         file: ./client/Dockerfile
-#         push: ${{ github.event_name == 'push' }}
-#         tags: |
-#             ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-frontend:${{ github.sha }}
-#             ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-frontend:latest
-
-#   # BACKEND CI
-#   backend-ci:
-#     name: Backend CI
-#     needs: changes
-#     runs-on: ubuntu-latest
-
-#     steps:
-#       - name: Checkout code
-#         uses: actions/checkout@v6
-
-#       - name: Setup Node.js
-#         uses: actions/setup-node@v7
-#         with:
-#           node-version: 22
-#           cache: npm
-
-#       - name: Install dependencies
-#         run: npm ci
-
-
-#       # - name: Run ESLint
-#       #   run: npm run lint
-
-#       # - name: Run tests
-#       #   run: npm test --if-present
-
-#       - name: Login to Docker Hub
-#         uses: docker/login-action@v3
-#         with:
-#           username: ${{ secrets.DOCKERHUB_USERNAME }}
-#           password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-#       - name: Build and push backend image
-#         uses: docker/build-push-action@v6
-#         with:
-#           context: .
-#           file: ./Dockerfile
-#           push: ${{ github.event_name == 'push' }}
-#           tags: |
-#             ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-backend:${{ github.sha }}
-#             ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-backend:latest
-
 
 name: ShopScale CI
 
 on:
   push:
     branches:
+      - developement
+      - staging
       - main
+    paths-ignore:
+      - '.github/workflows/**'
 
   pull_request:
     branches:
+      - developement
+      - staging
       - main
+    paths-ignore:
+      - '.github/workflows/**'
 
 permissions:
   contents: read
 
+concurrency:
+  group: shopscale-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
 
-  # FRONTEND CI
+  # -----------------------------------------
+  # FRONTEND: LINT, AUDIT AND BUILD
+  # -----------------------------------------
   frontend-ci:
     name: Frontend CI
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout code
+      - name: Checkout source
         uses: actions/checkout@v6
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '22'
           cache: npm
           cache-dependency-path: client/package-lock.json
 
@@ -183,39 +53,46 @@ jobs:
         working-directory: client
         run: npm run lint
 
-      - name: Run tests
+      - name: Dependency security audit
         working-directory: client
-        run: npm test --if-present
-
+        run: npm audit --audit-level=high
 
       - name: Build frontend
         working-directory: client
         run: npm run build
 
-      - name: Login to Docker Hub
-        if: github.event_name == 'push'
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build and push frontend image
-        uses: docker/build-push-action@v6
-        with:
-          context: ./client
-          file: ./client/Dockerfile
-          push: ${{ github.event_name == 'push' }}
-          tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-frontend:${{ github.sha }}
-            ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-frontend:latest
-
-  # BACKEND CI
+  # -----------------------------------------
+  # BACKEND: TEST DATABASE, TESTS AND AUDIT
+  # -----------------------------------------
   backend-ci:
     name: Backend CI
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: shopscale_test
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: shopscale_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shopscale_test -d shopscale_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      NODE_ENV: test
+      PORT: 4001
+      DATABASE_URL: postgresql://shopscale_test:test_password@localhost:5432/shopscale_test
+      JWT_SECRET: ci_test_jwt_secret_only
+      CLIENT_ORIGIN: http://localhost:5173
+
     steps:
-      - name: Checkout code
+      - name: Checkout source
         uses: actions/checkout@v6
 
       - name: Setup Node.js
@@ -228,39 +105,156 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
 
-      - name: Login to Docker Hub
-        if: github.event_name == 'push'
-        uses: docker/login-action@v3
+      - name: Apply database schema
+        run: npm run db:schema
+
+      - name: Run backend tests
+        run: npm test
+
+
+  # -----------------------------------------
+  # SOURCE SECURITY SCAN
+  # -----------------------------------------
+  source-security:
+    name: Trivy Source Security Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Scan repository
+        uses: aquasecurity/trivy-action@0.28.0
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
 
-      - name: Build and push backend image
-        uses: docker/build-push-action@v6
+
+  # -----------------------------------------
+  # BUILD AND PUSH BACKEND IMAGE TO ECR
+  # -----------------------------------------
+  backend-image:
+    name: Build and Push Backend Image
+    runs-on: ubuntu-latest
+
+    needs:
+      - backend-ci
+      - source-security
+
+    if: github.event_name == 'push'
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
         with:
-          context: .
-          file: ./Dockerfile
-          push: ${{ github.event_name == 'push' }}
-          tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-backend:${{ github.sha }}
-            ${{ secrets.DOCKERHUB_USERNAME }}/shopscale-backend:latest
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
 
-  # DEPLOY
-  deploy:
-    name: Trigger CD
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build backend image
+        env:
+          IMAGE_TAG: ${{ github.sha }}-${{ github.ref_name }}
+        run: |
+          docker build \
+            -f Dockerfile \
+            -t shopscale-backend:$IMAGE_TAG \
+            .
+
+      - name: Scan backend image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: shopscale-backend:${{ github.sha }}-${{ github.ref_name }}
+          scan-type: image
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+
+      - name: Push backend image to ECR
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}-${{ github.ref_name }}
+        run: |
+          docker tag shopscale-backend:$IMAGE_TAG \
+            $REGISTRY/shopscale-backend:$IMAGE_TAG
+
+          docker push $REGISTRY/shopscale-backend:$IMAGE_TAG
+
+
+  # -----------------------------------------
+  # BUILD AND PUSH FRONTEND IMAGE TO ECR
+  # -----------------------------------------
+  frontend-image:
+    name: Build and Push Frontend Image
+    runs-on: ubuntu-latest
+
     needs:
       - frontend-ci
-      - backend-ci
+      - source-security
 
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push'
 
-    uses: ./.github/workflows/cd.yml
-    secrets: inherit
+    permissions:
+      contents: read
+      id-token: write
 
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
 
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
 
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
 
-    
+      - name: Build frontend image
+        env:
+          IMAGE_TAG: ${{ github.sha }}-${{ github.ref_name }}
+        run: |
+          docker build \
+            -f client/Dockerfile \
+            --build-arg VITE_API_BASE_URL= \
+            -t shopscale-frontend:$IMAGE_TAG \
+            ./client
 
+      - name: Scan frontend image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: shopscale-frontend:${{ github.sha }}-${{ github.ref_name }}
+          scan-type: image
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
 
+      - name: Push frontend image to ECR
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}-${{ github.ref_name }}
+        run: |
+          docker tag shopscale-frontend:$IMAGE_TAG \
+            $REGISTRY/shopscale-frontend:$IMAGE_TAG
+
+          docker push $REGISTRY/shopscale-frontend:$IMAGE_TAG
