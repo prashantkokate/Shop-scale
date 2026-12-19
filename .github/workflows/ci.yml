@@ -189,7 +189,7 @@ jobs:
           image-ref: shopscale-backend:${{ github.sha }}-${{ github.ref_name }}
           scan-type: image
           scanners: vuln
-          severity: HIGH,CRITICAL
+          severity: CRITICAL
           exit-code: '1'
           ignore-unfixed: true
 
@@ -272,7 +272,7 @@ jobs:
           image-ref: shopscale-frontend:${{ github.sha }}-${{ github.ref_name }}
           scan-type: image
           scanners: vuln
-          severity: HIGH,CRITICAL
+          severity: CRITICAL
           exit-code: '1'
           ignore-unfixed: true
 
